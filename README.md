@@ -140,9 +140,10 @@ only when the rules can't tell what the customer wants. Set `SUPPORT_AGENT_MODE=
 
 ### Live web demo
 
-**Try it:** https://claude.ai/artifact/MHdqakoZ8R7xh1HLP8HZjr · chat as a demo customer, see every tool call, and
-play the support team that approves or rejects refunds. The page runs the same `support/` Python code in your browser
-with Pyodide (rules only; no model), on a demo store made by the starter's own `data/generate.py`.
+**Try it: https://az4c-support-agent.vercel.app** · chat as a demo customer, see every tool call, and play the
+support team that approves or rejects refunds. It runs the same `support/` code as a Python function on Vercel
+(rules only; no model is configured there), on a demo store made by the starter's own `data/generate.py`.
+A copy that runs the Python in your browser with Pyodide: https://claude.ai/artifact/MHdqakoZ8R7xh1HLP8HZjr
 
 The same page also runs against a real Python server:
 
@@ -150,8 +151,8 @@ The same page also runs against a real Python server:
 python -m webapp.dev_server        # on your laptop: http://localhost:8000
 ```
 
-**Deploy on Vercel:** import this repo at https://vercel.com/new (framework "Other", no other settings: `vercel.json`
-has them). `api/index.py` becomes the Python function and `public/` the page.
+**Deploy on Vercel:** import this repo at https://vercel.com/new; `vercel.json` sets everything (it pins the
+framework to "Other", because Vercel's "Python" preset would skip the `api/` folder). `api/index.py` becomes the Python function and `public/` the page.
 
 How it fits together: `api/index.py` (Vercel function) → `webapp/service.py` → `handle()`. The web is stateless, so a
 refund takes two requests: the agent stops at `approve(...)`, the page shows Approve / Reject, and the decision goes
