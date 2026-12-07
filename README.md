@@ -140,18 +140,25 @@ only when the rules can't tell what the customer wants. Set `SUPPORT_AGENT_MODE=
 
 ### Live web demo
 
-**https://az4c-support-agent.vercel.app** · chat as a demo customer, see every tool call, and play the support team
-that approves or rejects refunds. It runs the same `support/agent.py` (rules only on the server; no model is
-configured there). The demo store is made with the starter's own `data/generate.py` from a fixed demo email.
+**Try it:** https://claude.ai/artifact/MHdqakoZ8R7xh1HLP8HZjr · chat as a demo customer, see every tool call, and
+play the support team that approves or rejects refunds. The page runs the same `support/` Python code in your browser
+with Pyodide (rules only; no model), on a demo store made by the starter's own `data/generate.py`.
+
+The same page also runs against a real Python server:
 
 ```bash
-python -m webapp.dev_server        # the same page on your laptop: http://localhost:8000
+python -m webapp.dev_server        # on your laptop: http://localhost:8000
 ```
 
-`api/index.py` (Vercel function) → `webapp/service.py` → `handle()`. The web is stateless, so a refund takes two
-requests: the agent stops at `approve(...)` and the page shows Approve / Reject; the decision is sent back with the
-same chat and the agent runs again, now getting that answer from `approve()`. The page only ever shows tool names and
-arguments, never tool results, so it can't show another customer's order.
+**Deploy on Vercel:** import this repo at https://vercel.com/new (framework "Other", no other settings: `vercel.json`
+has them). `api/index.py` becomes the Python function and `public/` the page.
+
+How it fits together: `api/index.py` (Vercel function) → `webapp/service.py` → `handle()`. The web is stateless, so a
+refund takes two requests: the agent stops at `approve(...)`, the page shows Approve / Reject, and the decision goes
+back with the same chat; the agent runs again and now gets that answer from `approve()`. When there is no server
+(the hosted link above), `index.html` loads `py-bundle.json` (made by `python -m webapp.build_bundle`) into Pyodide and
+calls the same `webapp/service.py`. The page only ever shows tool names and arguments, never tool results, so it
+can't show another customer's order.
 
 ### How it works
 
@@ -175,7 +182,7 @@ replies.py: fixed templates filled only from the customer's own order
 | `support/model_intent.py` | Optional model label, checked against a fixed list |
 | `research/llm_only_agent.py` | Baseline for RESEARCH.md: the model picks every tool. Not used by `handle()` |
 | `evaluate.py`, `demo.py` | Scoring and a terminal demo |
-| `api/index.py`, `webapp/`, `public/index.html`, `vercel.json` | The live web demo (not used by the graded code) |
+| `api/index.py`, `webapp/`, `public/index.html`, `vercel.json` | The web demo: server or in-browser (not used by the graded code) |
 
 ### What was hard
 
