@@ -1,0 +1,9 @@
+{
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{support/**,webapp/**,data/generate.py,llm.py}"
+    }
+  }
+}

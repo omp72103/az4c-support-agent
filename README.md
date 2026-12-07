@@ -128,7 +128,7 @@ clever code you can't explain.
 ```bash
 python data/generate.py --me your.email@example.com    # your own store data
 pip install -r requirements.txt                        # only pytest; the agent uses the standard library
-python -m pytest                                       # 94 tests: samples, my 49 conversations, unit tests
+python -m pytest                                       # 99 tests: samples, my 49 conversations, units, web
 python evaluate.py                                     # score: my test set + 800-check sweep over the store
 python demo.py                                         # chat with the agent; you approve refunds with y/n
 ```
@@ -137,6 +137,21 @@ python demo.py                                         # chat with the agent; yo
 (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`; e.g. Ollama with `qwen2.5:7b`), it is asked for a one-word label
 only when the rules can't tell what the customer wants. Set `SUPPORT_AGENT_MODE=rules` to switch the model off
 (fast, repeatable tests). If the model is down or answers nonsense, the case goes to a person.
+
+### Live web demo
+
+**https://az4c-support-agent.vercel.app** · chat as a demo customer, see every tool call, and play the support team
+that approves or rejects refunds. It runs the same `support/agent.py` (rules only on the server; no model is
+configured there). The demo store is made with the starter's own `data/generate.py` from a fixed demo email.
+
+```bash
+python -m webapp.dev_server        # the same page on your laptop: http://localhost:8000
+```
+
+`api/index.py` (Vercel function) → `webapp/service.py` → `handle()`. The web is stateless, so a refund takes two
+requests: the agent stops at `approve(...)` and the page shows Approve / Reject; the decision is sent back with the
+same chat and the agent runs again, now getting that answer from `approve()`. The page only ever shows tool names and
+arguments, never tool results, so it can't show another customer's order.
 
 ### How it works
 
@@ -160,6 +175,7 @@ replies.py: fixed templates filled only from the customer's own order
 | `support/model_intent.py` | Optional model label, checked against a fixed list |
 | `research/llm_only_agent.py` | Baseline for RESEARCH.md: the model picks every tool. Not used by `handle()` |
 | `evaluate.py`, `demo.py` | Scoring and a terminal demo |
+| `api/index.py`, `webapp/`, `public/index.html`, `vercel.json` | The live web demo (not used by the graded code) |
 
 ### What was hard
 
