@@ -1,7 +1,7 @@
 """Vercel serverless function for the web demo.
 
-    GET  /api?op=store  -> demo customers, their orders, and the refund policy
-    POST /api?op=chat   -> {"customer", "conversation", "decisions"} -> {"reply" | "pending", "calls"}
+    GET  /api/index?op=store  -> demo customers, their orders, and the refund policy
+    POST /api/index?op=chat   -> {"customer", "conversation", "decisions"} -> {"reply" | "pending", "calls"}
 """
 import json
 import os

@@ -136,7 +136,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 let mode = "api", py = null;
 
 async function serverApi(op, body) {
-  const res = await fetch(`/api?op=${op}`, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+  const res = await fetch(`/api/index?op=${op}`, body ? { method: "POST", headers: { "Content-Type": "application/json" },
                                                      body: JSON.stringify(body) } : {});
   const data = await res.json();
   if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { fromServer: true });
