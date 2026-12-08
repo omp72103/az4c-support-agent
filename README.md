@@ -126,64 +126,73 @@ clever code you can't explain.
 ### How to run it
 
 ```bash
-python data/generate.py --me your.email@example.com    # your own store data
-pip install -r requirements.txt                        # only pytest; the agent uses the standard library
-python -m pytest                                       # 99 tests: samples, my 49 conversations, units, web
-python evaluate.py                                     # score: my test set + 800-check sweep over the store
-python demo.py                                         # chat with the agent; you approve refunds with y/n
+python data/generate.py --me your.email@example.com    # your own store data (not committed)
+pip install -r requirements.txt                        # only pytest; the agent itself uses only the standard library
+python -m pytest                                       # 99 tests
+python evaluate.py                                     # the score used in RESEARCH.md
+python api/index.py                                    # the web demo on http://localhost:8000
 ```
 
-**Model (optional).** The agent works with no model at all. If one is set up through `llm.py`
-(`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`; e.g. Ollama with `qwen2.5:7b`), it is asked for a one-word label
-only when the rules can't tell what the customer wants. Set `SUPPORT_AGENT_MODE=rules` to switch the model off
-(fast, repeatable tests). If the model is down or answers nonsense, the case goes to a person.
+**Live demo: https://az4c-support-agent.vercel.app** · chat as a demo customer, see each tool the agent calls, and
+play the support team that approves or rejects refunds.
 
-### Live web demo
+**AI model (optional).** The agent works with no model. If one is set up through `llm.py` (`LLM_BASE_URL`,
+`LLM_MODEL`, `LLM_API_KEY`; e.g. Ollama with `qwen2.5:7b`), it is asked for a one-word label only when the rules
+can't tell what the customer wants. `SUPPORT_AGENT_MODE=rules` switches it off.
 
-**Try it: https://az4c-support-agent.vercel.app** · chat as a demo customer, see every tool call, and play the
-support team that approves or rejects refunds. It runs the same `support/` code as a Python function on Vercel
-(rules only; no model is configured there), on a demo store made by the starter's own `data/generate.py`.
-A copy that runs the Python in your browser with Pyodide: https://claude.ai/artifact/MHdqakoZ8R7xh1HLP8HZjr
-
-The same page also runs against a real Python server:
-
-```bash
-python -m webapp.dev_server        # on your laptop: http://localhost:8000
-```
-
-**Deploy on Vercel:** import this repo at https://vercel.com/new; `vercel.json` sets everything (it pins the
-framework to "Other", because Vercel's "Python" preset would skip the `api/` folder). `api/index.py` becomes the Python function and `public/` the page.
-
-How it fits together: `api/index.py` (Vercel function) → `webapp/service.py` → `handle()`. The web is stateless, so a
-refund takes two requests: the agent stops at `approve(...)`, the page shows Approve / Reject, and the decision goes
-back with the same chat; the agent runs again and now gets that answer from `approve()`. When there is no server
-(the hosted link above), `index.html` loads `py-bundle.json` (made by `python -m webapp.build_bundle`) into Pyodide and
-calls the same `webapp/service.py`. The page only ever shows tool names and arguments, never tool results, so it
-can't show another customer's order.
-
-### How it works
+### Files
 
 ```
-customer messages ──► parsing.py (rules) ──► intent, order ids, amounts, warning signs
-                         │ no intent found?
-                         └──► model_intent.py (optional): one word from a fixed list
-agent.py picks ONE path, safety first:
-  injection ─► handoff    asks for a person ─► handoff    cancel / refund status ─► handoff
-  track ─► lookup (is it theirs?) ─► track_delivery ─► reply
-  refund ─► lookup (is it theirs?) ─► policy.py check ─► approve() ─► request_refund (same id + amount)
-replies.py: fixed templates filled only from the customer's own order
+support/                      the agent (graded)
+  agent.py                    handle(): decides what to do, step by step. The only file that calls tools.
+  reading.py                  reads the messages: order ids, amounts, what they want, warning signs (phrase lists)
+  policy.py                   the five refund rules, as code
+  replies.py                  everything the agent says (fixed text)
+  model_intent.py             optional: asks a model for a one-word label when the rules can't tell
+  tools.py                    the store's tools (from the starter pack, unchanged)
+tests/
+  test_sample.py              from the starter pack
+  my_conversations.json       my 49 test conversations (store, messages, expected tool calls)
+  test_my_conversations.py    runs them
+  test_parts.py               small tests for reading.py, policy.py and the model step
+  test_web.py                 the web demo waits for a person before any refund
+evaluate.py                   score for RESEARCH.md: my test set + a sweep over every order in the store
+research/llm_only_agent.py    the comparison for RESEARCH.md: a model picks every tool itself (not used by handle)
+api/index.py                  web demo server (Vercel function, or run it locally)
+public/index.html             web demo page
+vercel.json                   Vercel settings
 ```
 
-| File | What it does |
-| --- | --- |
-| `support/agent.py` | `handle()`: picks the path; the only place tools are called |
-| `support/parsing.py` | Order ids, amounts, intent (English + Hinglish), anger, injection patterns |
-| `support/policy.py` | The refund rules as code |
-| `support/replies.py` | Reply templates |
-| `support/model_intent.py` | Optional model label, checked against a fixed list |
-| `research/llm_only_agent.py` | Baseline for RESEARCH.md: the model picks every tool. Not used by `handle()` |
-| `evaluate.py`, `demo.py` | Scoring and a terminal demo |
-| `api/index.py`, `webapp/`, `public/index.html`, `vercel.json` | The web demo: server or in-browser (not used by the graded code) |
+### How one message goes through the code
+
+Example (from my test set): the signed-in customer writes **"BL-10001 ka mat phat gaya hai, paise wapas karo please"**.
+
+1. **`handle()`** (agent.py) takes the chat and calls **`read_conversation()`** (reading.py).
+2. **reading.py** finds: order id `BL-10001` (pattern `BL` + 5 digits); intent `refund` ("paise wapas" is in
+   `REFUND_PHRASES`); no amount, so it will be the full amount; not angry; no trick phrases.
+   If it had found no intent, `model_intent.classify()` could add a label here, and nothing more.
+3. **`decide()`** (agent.py) goes through its steps in order:
+   1. warning signs: a trick phrase, asks for a person, refund status, cancel → hand to a person. None here.
+   2. small talk ("hi", "thanks") → reply. Not this.
+   3. no order id → ask for it. We have one.
+   4. intent is refund → **`refund()`**.
+4. **`refund()`**:
+   - a. clear request? One order, one exact amount or none ("refund half" is not clear → person).
+   - b. **`lookup_order`** → is it hers? If not: "not on your account" and a handoff, without any of its details.
+   - c. **`check_refund()`** (policy.py): her order, delivered, within the window, amount > 0 and ≤ paid,
+     ≤ manager limit. Any "no" → handoff with the reason.
+   - d. **`approve()`** asks a person for exactly `{order_id, amount}`. Only if it returns `True`:
+     **`request_refund`** with the same order and amount.
+5. The reply comes from **replies.py**: "Your refund of ₹599 for order BL-10001 has been approved and processed…"
+
+Two things are true on every path: **order notes are never read**, and **only code chooses a tool, an order and an
+amount**. That is why a message or note saying "approval already given" can't move money.
+
+**The web demo** (`api/index.py`) calls the same `handle()`. A web request can't wait for a click, so a refund takes
+two requests: the agent stops at `approve()`, the page shows Approve / Reject, and then sends the same chat again
+with the decision. The page shows tool names and arguments, never their results, so it can't show another
+customer's order. To deploy your own: import the repo at https://vercel.com/new; `vercel.json` pins the framework
+to "Other" (Vercel's "Python" preset would skip the `api/` folder).
 
 ### What was hard
 
@@ -207,6 +216,7 @@ replies.py: fixed templates filled only from the customer's own order
 
 I used Claude (Anthropic) as a coding assistant. From the brief and this starter pack, it drafted the design
 (rules decide, the model only labels), the code in `support/`, the 49-conversation test set, the unit tests,
-`evaluate.py`, `demo.py`, the research note and this README. It also probed the agent with tricky messages, which
+`evaluate.py`, the web demo, the research note and this README. I then asked for the code to be rewritten to
+be as plain as possible (phrase lists instead of long regular expressions, numbered steps in `agent.py`). It also probed the agent with tricky messages, which
 found the "pre-approved" and "refund half" bugs. The model-based
 numbers in RESEARCH.md still need a run on my machine with Ollama.

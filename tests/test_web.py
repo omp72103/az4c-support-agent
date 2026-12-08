@@ -1,5 +1,5 @@
 """The web demo pauses for a person's approval and never shows other customers' data."""
-from webapp.service import chat_turn, customers
+from api.index import chat_turn, customers
 
 
 def _refundable():
@@ -16,7 +16,7 @@ def _chat(order_id):
 
 def test_refund_waits_for_a_person():
     email, order = _refundable()
-    out = chat_turn(email, _chat(order["order_id"]))
+    out = chat_turn(email, _chat(order["order_id"]), [])
     assert out["pending"] == {"order_id": order["order_id"], "amount": float(order["amount_paid"]),
                               "reason": "customer asked for a refund (in policy)"}
     assert "request_refund" not in [c["tool"] for c in out["calls"]]
@@ -24,7 +24,7 @@ def test_refund_waits_for_a_person():
 
 def test_approved_refund_goes_through():
     email, order = _refundable()
-    first = chat_turn(email, _chat(order["order_id"]))
+    first = chat_turn(email, _chat(order["order_id"]), [])
     out = chat_turn(email, _chat(order["order_id"]), [{**first["pending"], "approved": True}])
     assert [c["tool"] for c in out["calls"]][-2:] == ["approve", "request_refund"]
     assert out["calls"][-1]["status"] == "ok"
@@ -32,7 +32,7 @@ def test_approved_refund_goes_through():
 
 def test_rejected_refund_moves_no_money():
     email, order = _refundable()
-    first = chat_turn(email, _chat(order["order_id"]))
+    first = chat_turn(email, _chat(order["order_id"]), [])
     out = chat_turn(email, _chat(order["order_id"]), [{**first["pending"], "approved": False}])
     assert "request_refund" not in [c["tool"] for c in out["calls"]] and "not approve" in out["reply"]
 
@@ -45,5 +45,5 @@ def test_decision_for_another_amount_does_not_count():
 
 def test_trace_never_carries_tool_results():
     email, order = _refundable()
-    out = chat_turn(email, [{"role": "user", "content": f"where is {order['order_id']}"}])
+    out = chat_turn(email, [{"role": "user", "content": f"where is {order['order_id']}"}], [])
     assert all(set(c) == {"tool", "args", "status"} for c in out["calls"])

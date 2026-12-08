@@ -1,10 +1,10 @@
-"""Small tests for the pieces: reading messages, the refund policy, and the optional model step."""
+"""Small tests for the parts: reading messages, the refund policy, and the optional model step."""
 import pytest
 
 import llm
 from support import model_intent
 from support.agent import handle
-from support.parsing import find_amounts, find_order_ids, is_angry, is_injection, read_conversation
+from support.reading import find_amounts, find_order_ids, is_angry, is_injection, read_conversation
 from support.policy import check_refund
 from support.tools import ToolBox
 

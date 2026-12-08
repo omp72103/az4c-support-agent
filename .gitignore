@@ -3,4 +3,3 @@ data/policy.json
 __pycache__/
 .pytest_cache/
 .env
-public/py-bundle.json

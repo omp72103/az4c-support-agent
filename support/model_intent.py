@@ -1,8 +1,10 @@
-"""Optional: ask the model what the customer wants, when the rules can't tell.
+"""Optional: ask an AI model what the customer wants, only when the rules in reading.py can't tell.
 
-The model only CLASSIFIES. It never sees the tools, never picks an order id or amount (those must appear in the
-customer's own words, and code finds them), and its answer must be one word from a fixed list. If there is no model,
-or it fails, or it answers anything else, we simply return None and the agent hands off to a person.
+The model only LABELS the message with one word from a fixed list. It never sees the tools, and never picks an
+order id or an amount (code finds those in the customer's own words). If there is no model, it fails, or it
+answers anything else, classify() returns None and the agent hands the chat to a person.
+
+Set SUPPORT_AGENT_MODE=rules to switch the model off (fast, repeatable tests).
 """
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ import json
 import os
 import re
 
-INTENTS = ("track", "refund", "cancel", "human", "other")
+LABELS = ("track", "refund", "cancel", "human", "other")
 
 PROMPT = """You label customer support messages for Basket Lane, an online store in India.
 Customers write in English, Hindi written in Latin letters (Hinglish), or a mix.
@@ -25,30 +27,30 @@ Reply with JSON only: {"intent": "<one of: track, refund, cancel, human, other>"
 
 
 def model_enabled() -> bool:
-    """The model runs unless SUPPORT_AGENT_MODE=rules (handy for fast, repeatable tests)."""
     return os.environ.get("SUPPORT_AGENT_MODE", "hybrid").lower() != "rules"
 
 
-def _parse(content: str | None) -> str | None:
-    match = re.search(r"\{.*?\}", content or "", re.DOTALL)
+def read_label(answer: str | None) -> str | None:
+    """Pull {"intent": "..."} out of the model's answer. Anything not on the list counts as no answer."""
+    match = re.search(r"\{.*?\}", answer or "", re.DOTALL)
     if not match:
         return None
     try:
-        intent = str(json.loads(match.group(0)).get("intent", "")).strip().lower()
+        label = str(json.loads(match.group(0)).get("intent", "")).strip().lower()
     except (ValueError, AttributeError):
         return None
-    return intent if intent in INTENTS else None
+    return label if label in LABELS else None
 
 
-def classify(texts: list[str]) -> str | None:
-    """One label for the customer's messages, or None if the model is off, unreachable, or unsure."""
-    if not model_enabled() or not texts:
+def classify(messages: list[str]) -> str | None:
+    """"track", "refund", "cancel" or "human", or None if the model is off, unreachable or unsure."""
+    if not model_enabled() or not messages:
         return None
     try:
         from llm import chat
-        joined = "\n".join(f"<customer>{t}</customer>" for t in texts[-3:])
-        reply = chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": joined}], timeout=30)
-    except Exception:          # no model running, network error, bad reply: the rules still stand
+        text = "\n".join(f"<customer>{m}</customer>" for m in messages[-3:])
+        answer = chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": text}], timeout=30)
+    except Exception:          # no model running, network error...: the rules still stand
         return None
-    intent = _parse(reply.get("content"))
-    return None if intent == "other" else intent
+    label = read_label(answer.get("content"))
+    return None if label == "other" else label

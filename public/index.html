@@ -76,7 +76,6 @@
   form input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
   .empty { margin: auto; text-align: center; color: var(--muted); max-width: 440px; }
   .empty h2 { color: var(--ink); font-size: 17px; margin-bottom: 6px; }
-  .status { color: var(--brand); font-weight: 600; }
   .reset { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit;
            font-size: 12px; padding: 0; }
   @media (max-width: 820px) {
@@ -131,62 +130,12 @@ function el(tag, cls, text) {
   return node;
 }
 
-// Two ways to run the same Python agent: the server's /api (Vercel), or Pyodide in this browser tab.
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
-let mode = "api", py = null;
-
-async function serverApi(op, body) {
-  const res = await fetch(`/api/index?op=${op}`, body ? { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify(body) } : {});
-  const data = await res.json();
-  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { fromServer: true });
-  return data;
-}
-
-function loadScript(src) {
-  return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src;
-    t.onload = ok; t.onerror = () => fail(new Error("could not load " + src)); document.head.append(t); });
-}
-
-async function startPython() {
-  if (py) return py;
-  status("Starting the Python agent in your browser (first load takes a few seconds)…");
-  await loadScript(PYODIDE + "pyodide.js");
-  const [pyodide, files] = await Promise.all([loadPyodide({ indexURL: PYODIDE }),
-                                              fetch("py-bundle.json").then((r) => r.json())]);
-  for (const [path, text] of Object.entries(files)) {
-    const dir = "/app/" + path.split("/").slice(0, -1).join("/");
-    pyodide.FS.mkdirTree(dir);
-    pyodide.FS.writeFile("/app/" + path, text);
-  }
-  pyodide.runPython("import sys, os, json; sys.path.insert(0, '/app'); os.environ['SUPPORT_AGENT_MODE'] = 'rules'");
-  status("");
-  return (py = pyodide);
-}
-
-async function pythonApi(op, body) {
-  const pyodide = await startPython();
-  pyodide.globals.set("payload", JSON.stringify(body || {}));
-  const code = op === "store"
-    ? "from webapp.service import customers; json.dumps(customers())"
-    : "from webapp.service import chat_turn; p = json.loads(payload); " +
-      "json.dumps(chat_turn(p['customer'].strip().lower(), p['conversation'], p.get('decisions') or []))";
-  return JSON.parse(pyodide.runPython(code));
-}
-
 async function api(op, body) {
-  if (mode === "api") {
-    try { return await serverApi(op, body); }
-    catch (e) { if (e.fromServer) throw e; mode = "python"; }
-  }
-  return pythonApi(op, body);
-}
-
-function status(text) {
-  const box = $("empty"); if (!box) return;
-  let line = box.querySelector(".status");
-  if (!line) { line = el("p", "status"); box.append(line); }
-  line.textContent = text;
+  const res = await fetch(`/api/index?op=${op}`, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+                                                           body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
 }
 
 function me() { return state.store.customers.find((c) => c.email === state.customer); }
